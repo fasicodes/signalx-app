@@ -14,6 +14,12 @@ python main.py              # http://localhost:5000
 Production (Railway) uses the `Procfile`: `gunicorn main:app --worker-class gthread --workers 1 --threads 8`.
 Every variable is described in `.env.example`; secrets live only in Railway Variables.
 
+Memory: every background job runs inside that one worker, next to 8 request threads. `memtrim.py` (called first in
+`main.py`) caps glibc's malloc arenas at 2 and numpy's math libraries at 1 thread, and hands freed memory back to the
+OS every `MEMORY_TRIM_SEC` (60) seconds and after the daily strategy run. Without it, freed pandas memory stayed
+scattered across one arena per thread and the process kept roughly 2-3x the memory it really uses (Railway bills
+memory by the minute). Keep `--workers 1`: each extra worker would load its own copy of everything.
+
 ## What runs in the background
 
 All background jobs start inside the web process and are safe with several workers or instances: each one

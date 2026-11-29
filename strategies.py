@@ -35,6 +35,7 @@ from datetime import datetime, timedelta
 from flask import Blueprint, Response, jsonify, redirect, render_template, request, session
 
 from db import get_db_connection
+import memtrim
 import strategy_library as SL
 
 strategies_bp = Blueprint("strategies", __name__)
@@ -408,6 +409,8 @@ def refresh(now=None):
         raise
     finally:
         _state["running"] = False
+        frames = lib = None
+        memtrim.trim()        # a year of candles for every symbol was just freed: give it back to the OS now
 
 
 def _due(now=None):
