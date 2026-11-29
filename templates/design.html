@@ -79,6 +79,7 @@
         </button>
         <div id="avatar-menu" class="tb-pop" style="display:none">
           <div class="tb-pop-user">{{ user_email }}</div>
+          {% if is_admin %}<a href="/admin" class="tb-pop-link">Admin panel</a>{% endif %}
           <button type="button" id="logout-btn" class="tb-pop-danger">Log out</button>
         </div>
       </div>

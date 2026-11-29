@@ -8,6 +8,9 @@ Who may open it - checked on the server for every page and every API call, never
   * that account exists in the database with the same email, a confirmed email address and is not suspended, and
   * with ADMIN_REQUIRE_GOOGLE=on, the session was started with "Continue with Google".
 Anyone else gets the normal "Page not found" (pages) or a 404 JSON answer (API), so the panel is not revealed.
+Only a logged-in session whose own email is in ADMIN_EMAILS but fails a later check sees a page saying why
+(REFUSED). The "Admin panel" link is in the account menu, the side menu (also on phones), the public pages' menu and
+the Pro terminal's account menu, for ADMIN_EMAILS sessions.
 Every change (POST) also needs the page's CSRF token in the X-CSRF-Token header, and is written to activity_log
 with the admin's email. The trading code is only read here, never changed.
 """
@@ -95,31 +98,62 @@ def require_google():
 
 def current_admin():
     """The admin for this request ({id, email, name}) or None. A database problem means "no" (fail closed)."""
+    return admin_check()[0]
+
+
+# Why a listed admin (ADMIN_EMAILS) was refused; shown only to that admin on the panel's pages, never to anyone else.
+REFUSED = {
+    "google": ("Log in with Google to open the admin panel",
+               "ADMIN_REQUIRE_GOOGLE is on, so the admin panel only opens for a session started with "
+               "\"Continue with Google\". Log out, then log in again with Google."),
+    "account": ("This admin account is not ready",
+                "Your email is in ADMIN_EMAILS, but its account in the database does not match this login, has not "
+                "confirmed its email address, or is suspended. Log out and log in again; if it still shows, check "
+                "the account in the database."),
+    "database": ("The admin check could not reach the database",
+                 "Your email is in ADMIN_EMAILS, but the database did not answer the admin check. Please reload the "
+                 "page in a minute; if it keeps happening, look at the server log for \"[admin] admin check failed\"."),
+}
+
+
+def _admin_row(cur, uid):
+    # account_status / full_name are added by admin_tracking.init_tables; if that migration has not run yet (database
+    # busy or no ALTER rights at startup), the check still works without them instead of locking the admin out.
+    for cols in ("id, email, email_verified, account_status, full_name", "id, email, email_verified"):
+        try:
+            cur.execute(f"SELECT {cols} FROM users WHERE id=%s", (uid,))
+            return cur.fetchone()
+        except Exception as e:
+            err = e
+    raise err
+
+
+def admin_check():
+    """(admin or None, reason or None). reason is set only for a logged-in session whose email is in ADMIN_EMAILS."""
     uid = session.get("user_id")
     email = (session.get("email") or "").strip().lower()
     if not uid or not email or email not in admin_emails():
-        return None
+        return None, None
     if require_google() and session.get("login_method") != "google":
-        return None
+        return None, "google"
     key = ("admin", uid, email)
     now = time.time()
     with _lock:
         hit = _cache.get(key)
     if hit and now - hit[0] < 30:
-        return hit[1]
+        return hit[1], (None if hit[1] else "account")
     try:
         with _Cursor() as cur:
-            cur.execute("SELECT id, email, email_verified, account_status, full_name FROM users WHERE id=%s", (uid,))
-            row = cur.fetchone()
+            row = _admin_row(cur, uid)
     except Exception as e:
         print(f"[admin] admin check failed: {type(e).__name__}: {e}")
-        return None
+        return None, "database"
     ok = bool(row and (row.get("email") or "").strip().lower() == email and row.get("email_verified")
               and (row.get("account_status") or "active") != "blocked")
     admin = {"id": uid, "email": email, "name": row.get("full_name") if row else None} if ok else None
     with _lock:
         _cache[key] = (now, admin)
-    return admin
+    return admin, (None if admin else "account")
 
 
 def _csrf():
@@ -134,9 +168,12 @@ def admin_page(fn):
     def wrap(*a, **k):
         if not session.get("user_id"):
             return redirect("/login")
-        admin = current_admin()
+        admin, reason = admin_check()
         if not admin:
-            abort(404)
+            if not reason:
+                abort(404)
+            title, text = REFUSED[reason]
+            return render_template("message.html", title=title, text=text, action_href="/", action_text="Go to the home page"), 403
         g.admin = admin
         return fn(*a, **k)
     return wrap
