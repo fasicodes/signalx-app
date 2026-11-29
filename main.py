@@ -32,6 +32,11 @@ Run locally
 ---------------------------------------------------------------------------
 """
 
+# First, before pandas/numpy load and before any thread starts: fewer malloc arenas and math-library threads
+# (memtrim.py; keeps the Railway memory bill down).
+import memtrim
+memtrim.setup()
+
 import gzip
 import hashlib
 import math
@@ -3197,6 +3202,10 @@ def sitemap_xml():
         pass
     xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
     return app.response_class(xml, mimetype="application/xml")
+
+
+# hands freed memory back to the OS every MEMORY_TRIM_SEC seconds (all background jobs live in this process)
+memtrim.start()
 
 
 if __name__ == "__main__":
