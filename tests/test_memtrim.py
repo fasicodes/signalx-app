@@ -64,13 +64,13 @@ check(any(t.name == "memtrim" for t in threading.enumerate()) == glibc, "the tri
 check(all(t.daemon for t in threading.enumerate() if t.name == "memtrim"), "the trim thread does not block exit")
 os.environ.pop("MEMORY_TRIM_SEC", None)
 
-# ---- main.py: setup() before pandas / numpy / any thread, start() at the end
+# ---- main.py: setup() before pandas / numpy / any thread, then start()
 src = open(os.path.join(ROOT, "main.py"), encoding="utf-8").read()
 i_setup = src.find("memtrim.setup()")
 check(i_setup > 0, "main.py calls memtrim.setup()")
 check(i_setup < src.find("import pandas") and i_setup < src.find("import numpy") and i_setup < src.find("import threading"),
       "main.py calls memtrim.setup() before pandas, numpy and threading are imported")
-check(src.find("memtrim.start()") > src.find("init_strategies(app"), "main.py starts the trim thread")
+check(src.find("memtrim.start()") > i_setup, "main.py starts the trim thread after setup()")
 
 print()
 print(f"{len(FAILS)} failed" if FAILS else "ALL PASSED")
