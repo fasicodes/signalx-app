@@ -38,6 +38,7 @@
           <a href="/about"{% if active == 'about' %} aria-current="page"{% endif %}>About</a>
           <a href="/contact"{% if active == 'contact' %} aria-current="page"{% endif %}>Contact us</a>
           <a href="/risk-disclosure"{% if active == 'riskd' %} aria-current="page"{% endif %}>Risk disclosure</a>
+          {% if is_admin %}<a href="/admin">Admin panel</a>{% endif %}
           {% if not session.get('user_id') %}<a href="/login" class="pmenu-login">Log in</a>{% endif %}
         </nav>
       </details>

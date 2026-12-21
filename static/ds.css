@@ -388,6 +388,8 @@ body:has(> .terminal) { padding: 14px 20px 28px; }
 .tb-pop-body { padding: 8px; }
 .tb-pop-empty { color: var(--ds-text-faint); font-size: 13.5px; padding: 10px; margin: 0; }
 .tb-pop-user { padding: 12px 14px; border-bottom: 1px solid var(--ds-line); font-size: 13.5px; color: var(--ds-text-dim); word-break: break-all; }
+.tb-pop-link { display: block; padding: 12px 14px; color: var(--ds-text); font: 600 14px var(--ds-font-body); text-decoration: none; }
+.tb-pop-link:hover { background: var(--ds-surface-2); }
 .tb-pop-danger { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--ds-down); padding: 12px 14px; font: 600 14px var(--ds-font-body); cursor: pointer; }
 .tb-pop-danger:hover { background: var(--ds-down-soft); }
 .tb-badge-dot {

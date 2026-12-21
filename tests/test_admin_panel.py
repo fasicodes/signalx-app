@@ -129,9 +129,17 @@ check(client(unverified, "boss@example.com").get("/api/admin/overview").status_c
       "an ADMIN_EMAILS address whose account never confirmed its email is refused")
 check(client(MEMBER, "owner@example.com").get("/api/admin/overview").status_code == 404,
       "a session whose email does not match its account is refused")
+r = client(unverified, "boss@example.com").get("/admin", headers=UA)
+check(r.status_code == 403 and "not ready" in r.get_data(as_text=True),
+      "a listed admin whose account is not ready sees why on /admin (not a bare 404)")
+check(client(MEMBER, "member@example.com").get("/admin", headers=UA).status_code == 404,
+      "a member still gets a 404 on /admin")
 os.environ["ADMIN_REQUIRE_GOOGLE"] = "on"
 A._cache.clear()
 check(admin.get("/api/admin/overview").status_code == 404, "ADMIN_REQUIRE_GOOGLE=on: a password session is refused")
+r = admin.get("/admin", headers=UA)
+check(r.status_code == 403 and "Log in with Google" in r.get_data(as_text=True),
+      "ADMIN_REQUIRE_GOOGLE=on: the admin's /admin page says to log in with Google")
 check(client(OWNER, "owner@example.com", "google").get("/api/admin/overview").status_code == 200,
       "ADMIN_REQUIRE_GOOGLE=on: a Google session is let in")
 os.environ.pop("ADMIN_REQUIRE_GOOGLE")
@@ -364,6 +372,15 @@ page = client(OWNER, "owner@example.com").get("/signals").get_data(as_text=True)
 check('href="/admin">Admin panel</a>' in page and "presence.js" in page, "the admin sees the Admin panel link; pages send the heartbeat")
 check('href="/admin">' not in m2.get("/signals").get_data(as_text=True), "members do not see the link")
 check(client(OWNER, "owner@example.com").get("/admin/news").status_code == 200, "the older site admin page still opens")
+# the "Admin panel" link: every navigation the admin can be on shows it, a member never sees it
+for path, where in (("/", "dashboard side menu + account menu"), ("/advanced", "Pro terminal account menu"),
+                    ("/faq", "public pages menu")):
+    html = client(OWNER, "owner@example.com").get(path, headers=UA).get_data(as_text=True)
+    check('href="/admin"' in html, f"admin sees the Admin panel link: {where}")
+    html = m2.get(path, headers=UA).get_data(as_text=True)
+    check('href="/admin"' not in html, f"member does not see the Admin panel link: {where}")
+html = client(OWNER, "owner@example.com").get("/", headers=UA).get_data(as_text=True)
+check(html.count('href="/admin"') >= 2, "dashboard: the link is in both the account menu and the side menu (phones)")
 
 print()
 print(f"{len(FAILS)} failed" if FAILS else "ALL PASSED")
